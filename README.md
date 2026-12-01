@@ -1,4 +1,4 @@
-# Shaurya · Log
+# entelechy
 
 The source for [shauryasharma.tech](https://shauryasharma.tech), a personal log of hands-on technical
 experiments. Each post starts from one question, builds the thing from scratch to answer it, and reports

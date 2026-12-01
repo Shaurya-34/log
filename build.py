@@ -13,7 +13,7 @@ ROOT = Path(__file__).parent
 POSTS_DIR = ROOT / "posts"
 SITE_URL = "https://shauryasharma.tech"
 SITE_NAME = "Shaurya"
-SITE_TITLE = "Shaurya · Log"
+SITE_TITLE = "entelechy"
 SITE_DESC = ("Hands-on experiments with live, in-browser figures: machine learning, "
              "neuroscience, structural biology, GPU kernels, cryptography, graphics and computation.")
 MOTTO = "honest · semi informative · personal"
@@ -35,6 +35,12 @@ FAVICON = "data:image/svg+xml," + quote(
     "<rect class='w' x='1' y='1' width='22' height='22'/>"
     "<rect class='d' x='13' y='13' width='22' height='22'/>"
     "<rect class='n' x='13' y='13' width='10' height='10'/></svg>", safe=" ='/:;.,()-")
+
+
+# The name, set as a word still being realised: ink for what is done, the
+# "now" ink for the letter being written, pale for what is still potential.
+# It rests there on every page and completes when pointed at (design.css).
+WORD = '<span class="word" aria-hidden="true">entel<b>e</b><i>chy</i></span>'
 
 
 @functools.cache
@@ -75,7 +81,7 @@ CLARITY_SCRIPT = (
 
 # Shown to AI agents/clients via the homepage's sr-only summary and index.md.
 AGENT_SUMMARY = (
-    "Shaurya's Log is a personal archive of hands-on technical experiments. Each post starts "
+    "entelechy is Shaurya's personal archive of hands-on technical experiments. Each post starts "
     "from one question, builds the thing from scratch to answer it, and reports what the "
     "author's own runs showed, including what failed and what remains uncertain. Most posts "
     "carry a live figure that runs the experiment in the browser: a WebGL drone simulation "
@@ -287,7 +293,7 @@ def page_head(title, desc, path, og_type="website", base="", jsonld=None, noinde
     og_image_tag = (f'<meta property="og:image" content="{html.escape(og_image)}">\n'
                     f'<meta property="og:image:width" content="{OG_W * OG_ZOOM}">\n'
                     f'<meta property="og:image:height" content="{OG_H * OG_ZOOM}">\n'
-                    f'<meta property="og:image:alt" content="{html.escape("Cover drawing for " + title.removesuffix(" · " + SITE_NAME))}">\n'
+                    f'<meta property="og:image:alt" content="{html.escape("Cover drawing for " + title.removesuffix(" · " + SITE_TITLE))}">\n'
                     '<meta name="twitter:card" content="summary_large_image">\n'
                     if og_image else '<meta name="twitter:card" content="summary">\n')
     md_link = f'<link rel="alternate" type="text/markdown" href="{base}{md_href}">\n' if md_href else ""
@@ -332,7 +338,10 @@ def masthead(base="", current=""):
         f'    <a href="{base}{page}.html"{here if page == current else ""}>{label}</a>\n'
         for page, label in (("index", "Index"), ("projects", "Projects"), ("about", "About")))
     return ('<header class="masthead">\n'
-            f'  <a class="mark" href="{base}index.html">{MARK_SVG}LOG</a>\n'
+            f'  <div class="name"><a class="mark" href="{base}index.html" aria-label="{SITE_TITLE}">{MARK_SVG}{WORD}</a>'
+            # the dictionary's own mark for a noun: a nudge to look the word up
+            f'<a class="noun" href="{base}about.html#name" aria-label="What the name means" '
+            'title="What the name means">n.</a></div>\n'
             '  <nav class="label">\n'
             f'{links.rstrip(chr(10))}{buttons}\n'
             '  </nav>\n'
@@ -403,7 +412,7 @@ def scripts(base="", site_js=False):
 
 
 def simple_page(slug, h1, meta_line, paragraphs_html, description, posts=None,
-                base="", noindex=False):
+                base="", noindex=False, after=""):
     """About, Contact, Privacy and the 404: a heading and the text, the first
     paragraph a size up. Only About carries the shelf of latest entries; the
     pull-quote band belongs to the writing and appears nowhere else."""
@@ -412,13 +421,13 @@ def simple_page(slug, h1, meta_line, paragraphs_html, description, posts=None,
             f'  <h1>{esc(h1)}</h1>\n'
             '</section>\n\n')
     paras = paragraphs_html.replace("<p>", '<p class="lead">', 1)
-    body = f'<article class="prose post prose-after">\n{paras}\n</article>\n\n'
+    body = f'<article class="prose post prose-after">\n{paras}\n</article>\n\n{after}'
     shelf = ""
     if posts:
         tiles = "".join(tile(p, first_tag(p)) for p in posts[:LATEST])
-        shelf = mosaic("Latest in the log",
+        shelf = mosaic("Latest on the site",
                        f'<a class="label" href="index.html#archive">All {len(posts)} in the archive →</a>', tiles)
-    return (page_head(f"{h1} · {SITE_NAME}", description, f"{slug}.html", base=base, noindex=noindex,
+    return (page_head(f"{h1} · {SITE_TITLE}", description, f"{slug}.html", base=base, noindex=noindex,
                       md_href=None if noindex else f"{slug}.md") +
             masthead(base, current=slug) + hero + body + shelf + foot(base) +
             scripts(base) + '\n</body>\n</html>\n')
@@ -452,7 +461,9 @@ def parse_post(path):
         # loaded by this post only, mounting itself into the post's element
         "bundle": meta.get("bundle", ""),
         "body_md": body,
-        "read_time": max(1, round(len(re.findall(r"\b\w+\b", body)) / 220)),
+        # what a reader reads: not the markup of equations and figures, nor link targets
+        "read_time": max(1, round(len(re.findall(r"\b\w+\b", re.sub(
+            r"<(math|svg|noscript)\b.*?</\1>|<[^>]*>|(?<=\])\([^)\s]*\)", " ", body, flags=re.S))) / 220)),
     }
 
 
@@ -558,11 +569,11 @@ def build_post(post, posts, i):
     if post["tags"]:
         jsonld["keywords"] = post["tags"]
     og_image = absolute_url(cover_for_og(post["cover"])) if post["cover"] else None
-    return (page_head(f'{post["title"]} · {SITE_NAME}', description, f'{post["slug"]}.html',
+    return (page_head(f'{post["title"]} · {SITE_TITLE}', description, f'{post["slug"]}.html',
                       og_type="article", jsonld=jsonld, og_image=og_image,
                       md_href=f'{post["slug"]}.md', published=published) +
             masthead() + hero + article +
-            mosaic("Elsewhere in the log", more, tiles) + foot() +
+            mosaic("Elsewhere on the site", more, tiles) + foot() +
             scripts(site_js=True) + (f'<script>\n{script}</script>\n' if script else "") +
             (f'<script type="module" src="{post["bundle"]}?v={version(post["bundle"])}"></script>\n'
              if post["bundle"] else "") +
@@ -695,7 +706,7 @@ def build_index(posts):
     # a plain-text summary of the whole site up front for screen readers and
     # agents, not just its newest post
     summary = f'<p class="sr-only">{esc(AGENT_SUMMARY)}</p>\n\n'
-    return (page_head(SITE_TITLE, SITE_DESC, "", jsonld=jsonld, og_image=og_image, md_href="index.md") +
+    return (page_head(f"{SITE_TITLE} · {SITE_NAME}", SITE_DESC, "", jsonld=jsonld, og_image=og_image, md_href="index.md") +
             masthead(current="index") + summary + log_hero(posts) +
             mosaic("Before that", to_archive, tiles) + archive(posts) + foot() +
             scripts() + '\n</body>\n</html>\n')
@@ -781,11 +792,28 @@ def build_projects():
                f'<p class="project-more">Everything else lives on '
                f'<a href="{GITHUB_URL}" rel="noopener">GitHub</a>.</p>\n'
                '</section>\n\n')
-    return (page_head(f"Projects · {SITE_NAME}",
+    return (page_head(f"Projects · {SITE_TITLE}",
                       "Software Shaurya has built: research tools, renderers and experiments, "
                       "with links to the code and the write-ups.", "projects.html", md_href="projects.md") +
             masthead(current="projects") + hero + listing + foot() +
             scripts() + '\n</body>\n</html>\n')
+
+
+NAME_MEANING = ("Aristotle's word for a thing that has become what it had the potential to be. "
+                "Mine is unfinished, which is why the one in the corner is too.")
+NAME_SOURCE = "https://www.merriam-webster.com/dictionary/entelechy"
+
+
+def name_entry():
+    """About's dictionary entry for the name. The word is as far along as the
+    pointer is across it (design.js)."""
+    letters = "".join(f"<span>{c}</span>" for c in SITE_TITLE)
+    return ('<section class="name-entry" id="name">\n'
+            '  <p class="label">noun · en-TEL-uh-kee</p>\n'
+            f'  <h2 aria-label="{SITE_TITLE}"><span class="becoming" aria-hidden="true">{letters}</span></h2>\n'
+            f'  <p class="meaning">{esc(NAME_MEANING)}</p>\n'
+            f'  <a class="label" href="{NAME_SOURCE}" rel="noopener">Look it up ↗</a>\n'
+            '</section>\n\n')
 
 
 def build_about(posts):
@@ -811,7 +839,8 @@ def build_about(posts):
         "explains how to reach me.</p>"
     )
     return simple_page("about", "About", "Updated September 2026", paragraphs,
-                        "About Shaurya and the purpose of this engineering log.", posts=posts)
+                        "About Shaurya and the purpose of this engineering log.", posts=posts,
+                        after=name_entry())
 
 
 def build_contact():
@@ -845,8 +874,8 @@ def build_privacy():
         "identify individual visitors, and it is not combined with any other data I hold. "
         "See <a href=\"https://clarity.microsoft.com/privacy\">Microsoft's Clarity privacy "
         "documentation</a> for what it collects and how it's handled.</p>\n"
-        "<p>The site does load its typography from Google Fonts, so a page visit can result "
-        "in a request to Google's font infrastructure. The site also uses GitHub Pages for "
+        "<p>Fonts are served from the site itself. Pages load one small scrolling script from "
+        "jsDelivr, so a visit makes a request there. The site also uses GitHub Pages for "
         "hosting and may be cached or transported by infrastructure between the origin and a "
         "visitor. Those services may process ordinary connection information such as an IP "
         "address as part of delivering web content.</p>\n"
@@ -856,7 +885,7 @@ def build_privacy():
         'raised through the <a href="contact.html">Contact</a> page.</p>'
     )
     return simple_page("privacy", "Privacy", "Site-level data practices", paragraphs,
-                        "Privacy information for Shaurya · Log.")
+                        "Privacy information for entelechy.")
 
 
 def build_llms(posts):
@@ -866,7 +895,7 @@ def build_llms(posts):
         raise SystemExit(f"INTERACTIVE names posts that do not exist: {sorted(unknown)}")
     link = lambda p: f'[{p["title"]}]({absolute_url(f"{p["slug"]}.html")})'
     lines = [
-        "# Shaurya · Log", "",
+        "# entelechy", "",
         "> Hands-on technical experiments, each built from scratch to answer one question, "
         "most with a live figure that runs the experiment in the browser.", "",
         "## What this site is", "",
@@ -1012,20 +1041,21 @@ def write_markdown_files(posts):
                   "does use basic analytics (Microsoft Clarity) to see which pages and "
                   "elements actually get used, described on the privacy page. The individual "
                   "articles are the primary technical sources; this page provides author and "
-                  "site context."),
+                  "site context.\n\n"
+                  f"## The name\n\n{SITE_TITLE} (noun, en-TEL-uh-kee). {NAME_MEANING} {NAME_SOURCE}"),
         "contact": ("Contact", "2026-08", "How to contact Shaurya.",
                     "This is a personal engineering log, not a company support site. The most "
                     "reliable public contact point is my GitHub profile: "
                     "https://github.com/Shaurya-34"),
-        "privacy": ("Privacy", "2026-08", "Privacy information for Shaurya · Log.",
+        "privacy": ("Privacy", "2026-08", "Privacy information for entelechy.",
                     "This site is a static personal log with no comments, accounts, or "
                     "advertising. It uses Microsoft Clarity (https://clarity.microsoft.com) "
                     "for basic analytics: visit counts and anonymized recordings of clicks, "
                     "scrolling, and mouse movement, used to see which parts of the site "
                     "actually get read. Clarity may set cookies and collect device and "
                     "approximate location information; it is not used to identify individual "
-                    "visitors. The site also loads fonts from Google Fonts and is hosted on "
-                    "GitHub Pages; both may process ordinary connection information as part "
+                    "visitors. Fonts are served from the site itself. Pages load a scrolling script "
+                    "from jsDelivr, and the site is hosted on GitHub Pages; both may process ordinary connection information as part "
                     "of delivering the page."),
     }
     # Generated from the same PROJECTS list as the HTML page, in the same

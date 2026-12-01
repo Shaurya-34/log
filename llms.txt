@@ -1,4 +1,4 @@
-# Shaurya · Log
+# entelechy
 
 > Hands-on technical experiments, each built from scratch to answer one question, most with a live figure that runs the experiment in the browser.
 

@@ -377,6 +377,60 @@ html.lenis, html.lenis body { height: auto; }
 .mark-logo .m-done { fill: var(--saffron); }
 .mark-logo .m-now  { fill: var(--red); }
 
+/* the name: realised, being realised, still potential. Pointing at it
+   completes it. */
+.word b, .word i { font: inherit; transition: color 260ms ease; }
+.word b { color: var(--red); }
+.word i { color: var(--ink-30); transition-delay: 60ms; }
+.mark:is(:hover, :focus-visible) .word :is(b, i) { color: inherit; }
+.masthead .name { display: flex; align-items: baseline; }
+.masthead .noun {
+  padding: 0.35rem 0.4rem;
+  margin: -0.35rem 0;
+  font: 400 0.66rem/1 var(--mono);
+  color: var(--ink-60);
+  text-decoration: none;
+}
+.masthead .noun:hover { color: var(--red-text); text-decoration: underline; text-underline-offset: 0.3em; }
+
+/* About's entry for the name, as far along as the pointer is across it */
+.name-entry { padding: 0 var(--pad) clamp(3rem, 8vw, 6rem); scroll-margin-top: 2rem; }
+.name-entry h2 {
+  margin: 0.6rem 0 0;
+  width: max-content;
+  font: 400 clamp(3.4rem, 13vw, 10rem)/1.2 var(--display);
+  letter-spacing: -0.04em;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+.name-entry .meaning { max-width: 28rem; margin: 0.8rem 0 1.2rem; font: 1.15rem/1.5 var(--serif); }
+.name-entry a.label { color: var(--ink); }
+
+/* on a post, the same word in the empty margin fills as the post is read */
+.reading {
+  position: fixed;
+  left: var(--pad);
+  bottom: 1.6rem;
+  z-index: 4;
+  font: 400 1.5rem/1.2 var(--display);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.reading.is-on { opacity: 1; }
+:is(.reading, .becoming) span { color: transparent; -webkit-text-stroke: 0.7px var(--ink-60); paint-order: stroke; }
+.becoming span { -webkit-text-stroke-width: 1.2px; }
+:is(.reading, .becoming) .done { color: inherit; -webkit-text-stroke-color: transparent; }
+:is(.reading, .becoming) .now {
+  -webkit-text-stroke-color: transparent;
+  background: linear-gradient(90deg, var(--red) calc(var(--p) * 100%), color-mix(in srgb, var(--red) 24%, transparent) 0);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+@media (max-width: 1240px) { .reading { display: none; } }
+
 .masthead nav { display: flex; gap: 1.5rem; }
 .masthead nav a { color: var(--ink-60); text-decoration: none; }
 .masthead nav a:hover { color: var(--blue); }
@@ -1415,9 +1469,21 @@ body { counter-reset: section; }
   .tile-post:nth-child(n) { grid-column: span 1; min-height: 11rem; }
 }
 
+/* the name is long: on phones the links close up to leave it one line */
+@media (max-width: 520px) {
+  .masthead { gap: 0.75rem; }
+  .masthead .mark { white-space: nowrap; }
+  .masthead .mark .mark-logo { margin-right: 0.4rem; }
+  .masthead .noun { padding-inline: 0.3rem; }
+  .masthead nav { gap: 0.5rem; font-size: 0.6rem; letter-spacing: 0.02em; }
+}
+
+@media (max-width: 359px) {
+  .masthead .mark .mark-logo { display: none; }
+  .masthead nav { gap: 0.4rem; letter-spacing: -0.01em; }
+}
+
 @media (max-width: 420px) {
-  .masthead { gap: 1rem; }
-  .masthead nav { gap: 0.9rem; letter-spacing: 0.1em; }
   .readout dt { white-space: normal; }
 }
 

@@ -137,6 +137,14 @@ dark theme they are dimmed slightly, since most charts are white-backed.
 
 ## The mark
 
+The site's name is `entelechy`, always lowercase: the realisation of what was only
+potential. It is set partway there (`WORD` in `build.py`): ink for the letters realised,
+periwinkle for the one being written, pale for the rest. In the masthead it rests at
+entel-e-chy and completes when pointed at. On posts, above 1240px, the same word in
+outline sits in the bottom left margin and fills with reading (`.reading`, `design.js`).
+The small `n.` beside it, a dictionary's mark for a noun, leads to the meaning on About
+(`name_entry()`), where the word is as far along as the pointer is across it.
+
 Two overlapping squares: petrol (working) and pale aqua (done), with the
 overlap in periwinkle (now). It is the same three states the figures use.
 `MARK_SVG` and `FAVICON` in `build.py`. Rules for any icon:
@@ -163,7 +171,7 @@ footer. `--pad` gives the side gutters.
 - **Article.** Hero (kicker of tags, title, standfirst, byline with date,
   source link and Share), then the prose. A post with an entry in `PULLS`
   gets the pull band in front of its second section. The article ends with
-  a `∎` mark and an "Elsewhere in the log" mosaic.
+  a `∎` mark and an "Elsewhere on the site" mosaic.
 - **Projects.** One ruled row per project, generated from `PROJECTS`. The
   name links to the code; a write-up, where there is one, is marked in the
   "done" ink. Nothing is numbered, because the projects have no order.

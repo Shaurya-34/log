@@ -13,6 +13,61 @@
     requestAnimationFrame(function raf(t) { lenis.raf(t); requestAnimationFrame(raf); });
   }
 
+  /* the name's letters, v of them realised */
+  function realise(letters, v) {
+    for (var i = 0; i < letters.length; i++) {
+      letters[i].className = i + 1 <= v + 1e-6 ? "done" : i < v ? "now" : "";
+      letters[i].style.setProperty("--p", Math.max(0, Math.min(1, v - i)).toFixed(3));
+    }
+  }
+
+  /* ---- About: the name is as far along as the pointer across it ---- */
+  (function () {
+    var word = document.querySelector(".name-entry .becoming");
+    if (!word) return;
+    var h = word.parentNode;
+    h.addEventListener("pointermove", function (e) {
+      var b = word.getBoundingClientRect();
+      realise(word.children, Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * word.children.length);
+    });
+    h.addEventListener("pointerleave", function () { realise(word.children, 5.4); });
+    realise(word.children, 5.4);
+  })();
+
+  /* ---- posts: the site's name fills as the post is read -----------
+     Realised letters are ink, the one under way is the "now" ink, the rest
+     are outlines. It sits in the bottom left margin, so it steps aside for
+     anything that reaches into that corner. */
+  (function () {
+    var parts = document.querySelectorAll("article.post");
+    if (!parts.length || !document.querySelector(".hero .byline")) return;
+    var box = document.createElement("div"), letters;
+    box.className = "reading";
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = "entelechy".replace(/./g, "<span>$&</span>");
+    document.body.appendChild(box);
+    letters = box.children;
+    var wide = matchMedia("(min-width: 1241px)"), queued = false;
+    var blocks = document.querySelectorAll(".pull, .scrolly, .mosaic, .foot, .prose > figure, .prose > pre, .prose > div");
+    function update() {
+      queued = false;
+      if (!wide.matches) return;
+      var top = parts[0].getBoundingClientRect().top, bottom = parts[parts.length - 1].getBoundingClientRect().bottom;
+      var read = Math.max(0, Math.min(1, (innerHeight * 0.6 - top) / (bottom - top - innerHeight * 0.55)));
+      var v = read * letters.length, me = box.getBoundingClientRect(), clear = read > 0;
+      for (var i = 0; i < blocks.length && clear; i++) {
+        var b = blocks[i].getBoundingClientRect();
+        if (b.bottom > me.top && b.top < me.bottom && b.left < me.right + 16 && b.right > me.left) clear = false;
+      }
+      box.classList.toggle("is-on", clear);
+      realise(letters, v);
+    }
+    function ask() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
+    update();
+  })();
+
   /* ---- index hero: reading along the log ----------------------- */
   var logData = document.getElementById("log-data");
   if (logData) {
