@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import re
 import subprocess
 import sys
@@ -33,6 +35,22 @@ class ScriptTests(unittest.TestCase):
             html = page.read_text(encoding="utf-8")
             self.assertNotIn("gsap", html, page.name)
             self.assertNotIn("cdnjs.cloudflare.com", html, page.name)
+
+    def test_only_listed_scripts_can_run(self):
+        # scripts come from the site itself (Clarity adds its own tag), and an
+        # inline one runs only if the page's policy lists its hash
+        for page in ROOT.glob("*.html"):
+            html = page.read_text(encoding="utf-8")
+            policy = re.search(r'Content-Security-Policy" content="([^"]+)', html).group(1)
+            scripts = re.search(r"script-src ([^;]+)", policy).group(1)
+            self.assertNotIn("unsafe", scripts, page.name)
+            self.assertNotIn("INLINE_HASHES", html, page.name)
+            self.assertNotRegex(html, r'<script[^>]*src="(https?:)?//', page.name)
+            self.assertNotRegex(html, r"<[^>]*\son[a-z]+=[\"']", page.name)
+            for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script>", html, re.S):
+                if "src=" not in attrs and "json" not in attrs:
+                    digest = base64.b64encode(hashlib.sha256(code.encode("utf-8")).digest()).decode()
+                    self.assertIn(f"'sha256-{digest}'", scripts, page.name)
 
     def test_css_motion_replaces_gsap(self):
         css = (ROOT / "design.css").read_text(encoding="utf-8")

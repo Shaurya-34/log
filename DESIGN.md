@@ -298,7 +298,7 @@ The site is meant to be easy for agents to use correctly:
 ## Constraints
 
 - **CSP** is a meta tag, the only kind GitHub Pages allows:
-  `default-src 'self'`, scripts from self plus Clarity and jsDelivr
+  `default-src 'self'`, scripts from self plus Clarity
   (Lenis), and inline scripts and styles allowed (the index strip and
   the scroll figure need them). Anything that fetches must be same-origin,
   which is why widget data lives in `assets/`.

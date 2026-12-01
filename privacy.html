@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://*.clarity.ms https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' https://*.clarity.ms; img-src 'self' data: https://*.clarity.ms https://c.bing.com; connect-src 'self' https://*.clarity.ms https://c.bing.com; frame-src 'none'; object-src 'none'; base-uri 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Wi2cYRubOMRyKtu1P1RGAYXE2n3qxr+DsiNAaeLdjds=' https://*.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self' https://*.clarity.ms; img-src 'self' data: https://*.clarity.ms https://c.bing.com; connect-src 'self' https://*.clarity.ms https://c.bing.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Privacy · entelechy</title>
 <meta name="description" content="Privacy information for entelechy.">
@@ -52,7 +52,7 @@
 <article class="prose post prose-after">
 <p class="lead">This site is a static personal log. It does not require accounts, does not provide a comment system, and does not intentionally collect names, email addresses, phone numbers, or other personal information through forms. There is no advertising system operated by the site.</p>
 <p>The site uses <a href="https://clarity.microsoft.com">Microsoft Clarity</a> for basic analytics: how many people visit, which pages get read, and anonymized recordings of clicks, scrolling, and mouse movement, so I can tell which parts of the site are actually useful and which aren't. Clarity may set cookies and collect device and approximate location information as part of this. I don't use it to identify individual visitors, and it is not combined with any other data I hold. See <a href="https://clarity.microsoft.com/privacy">Microsoft's Clarity privacy documentation</a> for what it collects and how it's handled.</p>
-<p>Fonts are served from the site itself. Pages load one small scrolling script from jsDelivr, so a visit makes a request there. The site also uses GitHub Pages for hosting and may be cached or transported by infrastructure between the origin and a visitor. Those services may process ordinary connection information such as an IP address as part of delivering web content.</p>
+<p>Fonts and scripts, apart from Clarity, are served from the site itself. The site uses GitHub Pages for hosting and may be cached or transported by infrastructure between the origin and a visitor. Those services may process ordinary connection information such as an IP address as part of delivering web content.</p>
 <p>If you contact me through a third-party service such as GitHub, that service's own privacy policy governs that interaction. If the site's data practices materially change, this page will be updated. Questions about privacy can be raised through the <a href="contact.html">Contact</a> page.</p>
 </article>
 
@@ -62,7 +62,7 @@
   <span class="label"><a href="https://github.com/Shaurya-34" rel="noopener">GitHub</a> · <a href="index.html">Index</a></span>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
+<script src="vendor/lenis.min.js?v=06586536"></script>
 <script src="design.js?v=de7f8c78"></script>
 
 </body>

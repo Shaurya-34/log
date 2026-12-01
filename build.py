@@ -1,3 +1,4 @@
+import base64
 import functools
 import hashlib
 import html
@@ -57,16 +58,17 @@ def version(name):
 # via meta - there's no way around that on this host).
 # *.clarity.ms + c.bing.com are Microsoft's own documented requirement:
 # https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-csp
-# cdn.jsdelivr.net serves Lenis. Inline styles are allowed
+# An inline script runs only if its hash is listed: write_page() puts each
+# page's own in place of INLINE_HASHES. Inline styles are allowed
 # for the index strip, whose day count and month spans are per-build style
 # attributes.
 CSP = ("default-src 'self'; "
-       "script-src 'self' 'unsafe-inline' https://*.clarity.ms https://cdn.jsdelivr.net; "
+       "script-src 'self' INLINE_HASHES https://*.clarity.ms; "
        "style-src 'self' 'unsafe-inline'; "
        "font-src 'self' https://*.clarity.ms; "
        "img-src 'self' data: https://*.clarity.ms https://c.bing.com; "
        "connect-src 'self' https://*.clarity.ms https://c.bing.com; "
-       "frame-src 'none'; object-src 'none'; base-uri 'self';")
+       "frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';")
 
 CLARITY_PROJECT_ID = "yajiq3aa14"
 CLARITY_SCRIPT = (
@@ -404,7 +406,7 @@ def foot(base=""):
 def scripts(base="", site_js=False):
     """Lenis, then the shared motion. site.js only on posts, where its
     widgets live."""
-    out = ('<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>\n'
+    out = (f'<script src="{base}vendor/lenis.min.js?v={version("vendor/lenis.min.js")}"></script>\n'
            f'<script src="{base}design.js?v={version("design.js")}"></script>\n')
     if site_js:
         out += f'<script src="{base}site.js?v={version("site.js")}"></script>\n'
@@ -874,8 +876,7 @@ def build_privacy():
         "identify individual visitors, and it is not combined with any other data I hold. "
         "See <a href=\"https://clarity.microsoft.com/privacy\">Microsoft's Clarity privacy "
         "documentation</a> for what it collects and how it's handled.</p>\n"
-        "<p>Fonts are served from the site itself. Pages load one small scrolling script from "
-        "jsDelivr, so a visit makes a request there. The site also uses GitHub Pages for "
+        "<p>Fonts and scripts, apart from Clarity, are served from the site itself. The site uses GitHub Pages for "
         "hosting and may be cached or transported by infrastructure between the origin and a "
         "visitor. Those services may process ordinary connection information such as an IP "
         "address as part of delivering web content.</p>\n"
@@ -1054,8 +1055,8 @@ def write_markdown_files(posts):
                     "scrolling, and mouse movement, used to see which parts of the site "
                     "actually get read. Clarity may set cookies and collect device and "
                     "approximate location information; it is not used to identify individual "
-                    "visitors. Fonts are served from the site itself. Pages load a scrolling script "
-                    "from jsDelivr, and the site is hosted on GitHub Pages; both may process ordinary connection information as part "
+                    "visitors. Fonts and other scripts are served from the site itself, which is "
+                    "hosted on GitHub Pages; GitHub may process ordinary connection information as part "
                     "of delivering the page."),
     }
     # Generated from the same PROJECTS list as the HTML page, in the same
@@ -1096,19 +1097,31 @@ def update_readme(posts):
     path.write_text(f"{head}{start}\n{rows}{end}{rest.split(end)[1]}", encoding="utf-8")
 
 
+def write_page(name, text):
+    """Write an HTML page with the hashes of its own inline scripts in its
+    policy, so no other inline script can run on it."""
+    hashes = []
+    for attrs, code in re.findall(r"<script\b([^>]*)>(.*?)</script>", text, re.S):
+        if "src=" not in attrs and "json" not in attrs:
+            digest = base64.b64encode(hashlib.sha256(code.encode("utf-8")).digest()).decode()
+            hashes.append(f"'sha256-{digest}'")
+    text = text.replace("INLINE_HASHES", " ".join(dict.fromkeys(hashes)), 1)
+    (ROOT / name).write_text(text, encoding="utf-8")
+
+
 def main():
     posts = sorted((parse_post(p) for p in POSTS_DIR.glob("*.md")), key=lambda p: p["date"], reverse=True)
     for i, post in enumerate(posts):
-        (ROOT / f'{post["slug"]}.html').write_text(build_post(post, posts, i), encoding="utf-8")
-    (ROOT / "index.html").write_text(build_index(posts), encoding="utf-8")
-    (ROOT / "projects.html").write_text(build_projects(), encoding="utf-8")
-    (ROOT / "about.html").write_text(build_about(posts), encoding="utf-8")
-    (ROOT / "contact.html").write_text(build_contact(), encoding="utf-8")
-    (ROOT / "privacy.html").write_text(build_privacy(), encoding="utf-8")
+        write_page(f'{post["slug"]}.html', build_post(post, posts, i))
+    write_page("index.html", build_index(posts))
+    write_page("projects.html", build_projects())
+    write_page("about.html", build_about(posts))
+    write_page("contact.html", build_contact())
+    write_page("privacy.html", build_privacy())
     (ROOT / "feed.xml").write_text(build_feed(posts), encoding="utf-8")
     (ROOT / "sitemap.xml").write_text(build_sitemap(posts), encoding="utf-8")
     (ROOT / "robots.txt").write_text(build_robots(), encoding="utf-8")
-    (ROOT / "404.html").write_text(build_404(), encoding="utf-8")
+    write_page("404.html", build_404())
     (ROOT / "llms.txt").write_text(build_llms(posts), encoding="utf-8")
     write_markdown_files(posts)
     update_readme(posts)

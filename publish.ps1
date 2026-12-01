@@ -1,7 +1,8 @@
 # Build the site and push whatever changed to the live domain.
-# Usage:  .\publish.ps1 "optional commit message"
+# Usage:  .\publish.ps1 "optional commit message" [-Yes]
+# Shows every file that would go out and asks first; -Yes skips the question.
 
-param([string]$Message = "Update site content")
+param([string]$Message = "Update site content", [switch]$Yes)
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -16,6 +17,13 @@ if ($LASTEXITCODE -ne 0) {
 if (-not (git status --porcelain)) {
     Write-Host "Nothing changed. Nothing to publish." -ForegroundColor Yellow
     exit 0
+}
+
+Write-Host "Going out:" -ForegroundColor Cyan
+git status --short
+if (-not $Yes -and (Read-Host "Publish these files? (y/N)") -ne "y") {
+    Write-Host "Not published." -ForegroundColor Yellow
+    exit 1
 }
 
 git add -A
