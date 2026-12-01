@@ -153,6 +153,10 @@ def jsonld_script(data):
 # One pull quote per post: always the post's own sentence, and the section
 # it comes from. The <em> is the emphasis. A post without one has no band.
 PULLS = {
+    "things-that-sway": (
+        "The same hanging weight can <em>follow you, swing wildly or barely move,</em> "
+        "depending only on how fast you push.",
+        "The principle"),
     "grok-grok": (
         "The true physical law keeps curving. <em>The network structurally cannot.</em>",
         "The real answer"),
@@ -187,6 +191,9 @@ PULLS = {
 # What each post's live figure lets a reader do, for llms.txt. A post with
 # no figure has no entry. Every key must be a real post slug.
 INTERACTIVE = {
+    "things-that-sway": "a tree, a skyscraper with a tuned mass damper and a LIGO suspension as coupled damped "
+                        "oscillators: each animated beside its frequency response and a baseline, with "
+                        "controls for branches or stages, frequency, damping and the push frequency",
     "pbt-grokking": "a population of 20 models moving through learning rate and weight decay over "
                     "training under PBT, a random donor, no selection or fixed settings, with the "
                     "winning lineage traced; the selection signal's sign flip; steps to 95% for every "

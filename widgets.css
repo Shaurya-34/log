@@ -1291,3 +1291,56 @@ article.post .gpb-replay figcaption {
 @media (prefers-reduced-motion: reduce) {
   .gpb-switch button, .gpb-btn { transition: none; }
 }
+
+/* ---- Sway figure -------------------------------------------------- */
+article.post .sway-demo { margin: 2.75rem 0 3rem; }
+.sway-demo > :not(figcaption):not(noscript) { display: none; }
+.sway-demo.is-ready > .sway-head { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; justify-content: space-between; margin-bottom: 0.9rem; }
+.sway-demo.is-ready > .sway-stage { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 1rem; }
+.sway-demo.is-ready > .sway-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; margin: 0.6rem 0 0; }
+.sway-demo.is-ready > .sway-readout { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.9rem 0 0; min-height: 2.9em; }
+.sway-demo.is-ready > .sway-params { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem 1.5rem; margin: 1.1rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); min-height: 7.6rem; align-content: start; }
+.sway-demo [hidden] { display: none !important; }
+
+.sway-switch { position: relative; display: flex; }
+.sway-switch button {
+  position: relative; z-index: 1; font-family: var(--mono); font-size: 0.72rem; color: var(--grey); background: none;
+  border: 1px solid var(--line); padding: 0.45rem 0.85rem; cursor: pointer;
+}
+.sway-switch button + button { border-left: 0; }
+.sway-switch button:hover { color: var(--ink); }
+.sway-switch button[aria-pressed="true"] { color: var(--paper); }
+
+.sway-stage canvas, .sway-stage svg { display: block; width: 100%; height: 21rem; }
+.sway-stage canvas { background: var(--panel); }
+.sway-stage svg { cursor: ew-resize; touch-action: pan-y; user-select: none; }
+.sway-grid { stroke: var(--line); }
+.sway-grid.is-one { stroke: var(--ink-30); }
+.sway-tick { stroke: var(--grey); }
+.sway-label { font-family: var(--mono); font-size: 10px; fill: var(--grey); }
+.sway-y { text-anchor: end; }
+.sway-x { text-anchor: middle; }
+.sway-base, .sway-live { fill: none; stroke-linejoin: round; }
+.sway-base { stroke: var(--grey); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.sway-live { stroke: var(--red); stroke-width: 2.4; }
+.sway-cursor line { stroke: var(--ink); stroke-width: 1; opacity: 0.5; }
+.sway-cursor .is-live { fill: var(--red); }
+.sway-cursor .is-base { fill: var(--paper); stroke: var(--grey); stroke-width: 1.4; }
+
+.sway-key, .sway-readout, .sway-params { font-family: var(--mono); font-size: 0.72rem; line-height: 1.5; color: var(--grey); }
+.sway-key span { display: inline-flex; align-items: center; gap: 0.5em; }
+.sway-key i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.sway-key i.is-line { width: 18px; height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--grey); }
+.sway-readout b { font-weight: 400; color: var(--red-text); }
+.sway-params label { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.6rem; align-items: baseline; }
+.sway-params output { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sway-params input { grid-column: 1 / -1; width: 100%; margin: 0; height: 1.5rem; accent-color: var(--ink); cursor: pointer; }
+article.post .sway-demo figcaption { font-family: var(--mono); font-size: 0.72rem; line-height: 1.6; color: var(--grey); margin-top: 1rem; }
+
+@media (max-width: 640px) {
+  .sway-demo.is-ready > .sway-stage { grid-template-columns: minmax(0, 1fr); }
+  .sway-stage canvas { height: 15rem; }
+  .sway-stage svg { height: 16rem; }
+  .sway-demo.is-ready > .sway-params { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-height: 0; }
+  .sway-switch button { padding: 0.6rem 0.9rem; }
+}

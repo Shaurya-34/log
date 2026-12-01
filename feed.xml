@@ -6,6 +6,14 @@
     <description>Hands-on experiments with live, in-browser figures: machine learning, neuroscience, structural biology, GPU kernels, cryptography, graphics and computation.</description>
     <language>en</language>
     <item>
+      <title>A tree, a skyscraper and a mirror</title>
+      <link>https://shauryasharma.tech/things-that-sway.html</link>
+      <guid>https://shauryasharma.tech/things-that-sway.html</guid>
+      <pubDate>Tue, 01 Dec 2026 00:00:00 GMT</pubDate>
+      <description>A tree in the wind, a tower with a pendulum in it and LIGO&#x27;s hanging mirrors run on one principle. What changes is how fast the push arrives.</description>
+      <category>physics, simulation</category>
+    </item>
+    <item>
       <title>PBT can&#x27;t make a model grok faster, but it can find the way out</title>
       <link>https://shauryasharma.tech/pbt-grokking.html</link>
       <guid>https://shauryasharma.tech/pbt-grokking.html</guid>

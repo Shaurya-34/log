@@ -3255,6 +3255,456 @@
       });
     });
   });
+
+  /* ------------------------------------------------------------
+     Sway figure: a tree, a tower and a LIGO suspension as the same
+     coupled damped oscillators, M x'' + C x' + K x = F(t). The plot
+     is the frequency response; the drawing is that response at one
+     push frequency. tests/sway holds this to the Python check.
+     ------------------------------------------------------------ */
+
+  /* sway physics: start */
+  function swayPhysics() {
+    var TAU = 2 * Math.PI, G = 9.81;
+
+    function zeros(n) {
+      return Array.from({ length: n }, function () { return new Float64Array(n); });
+    }
+    function link(A, i, j, v) { A[i][i] += v; A[j][j] += v; A[i][j] -= v; A[j][i] -= v; }
+
+    // trunk of mass 1 with N branches in parallel; alpha of the wind lands on the branches
+    function tree(p) {
+      var w0 = TAU * p.f0, k0 = w0 * w0, c0 = 2 * p.z0 * w0, n = p.locked ? 0 : p.N;
+      var s = { m: [p.locked ? 1 + p.mu : 1], K: zeros(n + 1), C: zeros(n + 1), f: [p.locked ? 1 : 1 - p.alpha], out: 0, unit: k0, c0: c0 };
+      s.K[0][0] = k0; s.C[0][0] = c0;
+      for (var i = 0; i < n; i++) {
+        var w = w0 * p.r * (n > 1 ? 1 + p.spread * (2 * i / (n - 1) - 1) : 1), m = p.mu / n;
+        s.m.push(m); s.f.push(p.alpha / n);
+        link(s.K, 0, i + 1, m * w * w);
+        link(s.C, 0, i + 1, 2 * p.zb * m * w);
+      }
+      return s;
+    }
+
+    // masses hung one below another in equal links; the push is the support moving
+    function chain(p) {
+      var all = [20, 20, 40, 40].slice(4 - p.N), sum = all.reduce(function (a, b) { return a + b; });
+      var m = all.map(function (v) { return v * 120 / sum; }), l = p.H / p.N, below = 120;
+      var s = { m: m, K: zeros(p.N), C: zeros(p.N), f: [], out: p.N - 1, unit: 1 };
+      for (var i = 0; i < p.N; i++) {
+        var k = G * below / l, c = p.every || i === 0 ? 2 * p.z * Math.sqrt(k * below) : 0;
+        if (i === 0) { s.K[0][0] = s.k1 = k; s.C[0][0] = s.c1 = c; }
+        else { link(s.K, i - 1, i, k); link(s.C, i - 1, i, c); }
+        s.f.push(0);
+        below -= m[i];
+      }
+      return s;
+    }
+
+    // solve (K - w2 M + iwC) x = F; returns [re0, im0, re1, im1, ...] in units of s.unit
+    function respond(s, f) {
+      var w = TAU * f, n = s.m.length, i, j, c, A = [];
+      for (i = 0; i < n; i++) {
+        var row = new Float64Array(2 * n + 2);
+        for (j = 0; j < n; j++) { row[2 * j] = s.K[i][j]; row[2 * j + 1] = w * s.C[i][j]; }
+        row[2 * i] -= w * w * s.m[i];
+        row[2 * n] = s.k1 ? (i ? 0 : s.k1) : s.f[i];
+        row[2 * n + 1] = s.k1 && !i ? w * s.c1 : 0;
+        A.push(row);
+      }
+      // last column first, and the diagonal as pivot unless it nearly vanishes:
+      // branches touch only the trunk and stages only their neighbours, so little fills in
+      for (c = n - 1; c >= 0; c--) {
+        var best = c, size = Math.hypot(A[c][2 * c], A[c][2 * c + 1]) * 100;
+        for (i = 0; i < c; i++) {
+          var h = Math.hypot(A[i][2 * c], A[i][2 * c + 1]);
+          if (h > size) { best = i; size = h; }
+        }
+        var t = A[c]; A[c] = A[best]; A[best] = t;
+        var P = A[c], pr = P[2 * c], pi = P[2 * c + 1], d = pr * pr + pi * pi;
+        for (i = 0; i < n; i++) {
+          if (i === c) continue;
+          var R = A[i], a = R[2 * c], b = R[2 * c + 1];
+          if (!a && !b) continue;
+          var qr = (a * pr + b * pi) / d, qi = (b * pr - a * pi) / d;
+          for (j = 0; j <= n; j++) {
+            if (j > c && j < n) continue;
+            var x = P[2 * j], y = P[2 * j + 1];
+            if (!x && !y) continue;
+            R[2 * j] -= qr * x - qi * y;
+            R[2 * j + 1] -= qr * y + qi * x;
+          }
+        }
+      }      var o = new Float64Array(2 * n);
+      for (i = 0; i < n; i++) {
+        var e = A[i][2 * i], g = A[i][2 * i + 1], q = e * e + g * g, u = A[i][2 * n], v = A[i][2 * n + 1];
+        o[2 * i] = (u * e + v * g) / q * s.unit;
+        o[2 * i + 1] = (v * e - u * g) / q * s.unit;
+      }
+      return o;
+    }
+
+    function gain(s, f) {
+      var x = respond(s, f);
+      return Math.hypot(x[2 * s.out], x[2 * s.out + 1]);
+    }
+
+    // the tallest peak: a log grid, then a golden-section search around each local maximum
+    function peak(s, lo, hi) {
+      var n = 400, v = [], fs = [], i, best = { f: lo, v: 0 };
+      for (i = 0; i <= n; i++) { fs.push(lo * Math.pow(hi / lo, i / n)); v.push(gain(s, fs[i])); }
+      for (i = 0; i <= n; i++) {
+        if (v[i] > best.v) best = { f: fs[i], v: v[i] };
+        if (!i || i === n || v[i] < v[i - 1] || v[i] < v[i + 1]) continue;
+        var a = fs[i - 1], b = fs[i + 1], g = (Math.sqrt(5) - 1) / 2;
+        for (var k = 0; k < 26; k++) {
+          var x = b - g * (b - a), y = a + g * (b - a);
+          if (gain(s, x) > gain(s, y)) b = y; else a = x;
+        }
+        var top = gain(s, (a + b) / 2);
+        if (top > best.v) best = { f: (a + b) / 2, v: top };
+      }
+      best.fs = fs; best.vs = v;
+      return best;
+    }
+
+    // share of the dissipated power that goes anywhere but the trunk's own damping
+    function absorbed(s, f) {
+      var x = respond(s, f), n = s.m.length, all = 0, i, j;
+      for (i = 0; i < n; i++) for (j = 0; j < n; j++) all += s.C[i][j] * (x[2 * i] * x[2 * j] + x[2 * i + 1] * x[2 * j + 1]);
+      return 1 - s.c0 * (x[0] * x[0] + x[1] * x[1]) / all;
+    }
+
+    return { tree: tree, chain: chain, respond: respond, gain: gain, peak: peak, absorbed: absorbed, TAU: TAU, G: G };
+  }
+  /* sway physics: end */
+
+  run(function () {
+    var fig = document.querySelector(".sway-demo");
+    if (!fig) return;
+    var SVGNS = "http://www.w3.org/2000/svg", S = swayPhysics();
+    var canvas = fig.querySelector("canvas"), ctx = canvas.getContext("2d");
+    var svg = fig.querySelector("svg"), readout = fig.querySelector(".sway-readout");
+    var tabs = fig.querySelector("[data-modes]"), damp = fig.querySelector("[data-damp]");
+    var placeTabs, placeDamp;
+
+    function tick(f) { if (window.tapeSound) window.tapeSound(f, 1.4, 0.03, 0.03, 60); }
+    function el(tag, attrs, parent) {
+      var e = document.createElementNS(SVGNS, tag);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+    function num(v) {
+      return v >= 1e6 ? (v / 1e6).toFixed(1) + " million" : v >= 1000 ? Math.round(v / 1000) * 1000 < 1e6 ? (Math.round(v / 1000) + ",000") : "1 million" : v >= 10 ? Math.round(v) + "" : v.toFixed(v < 1 ? 2 : 1);
+    }
+    var pct = function (v) { return Math.round(v * 100) + "%"; };
+    var hz = function (v) { return v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : Math.round(v) + ""; };
+
+    /* every slider, by mode: [label, min, max, step, default, text, log] */
+    var MODES = {
+      tree: {
+        lo: 0.05, hi: 2, floor: 0.01, ceil: 100, push: 0.3, yname: "trunk sway ÷ steady lean", base: "branches locked",
+        ctl: {
+          N: ["branches", 1, 8, 1, 5, String],
+          r: ["branch ÷ trunk frequency", 0.3, 3, 0, 1, function (v) { return v.toFixed(2); }, 1],
+          zb: ["branch damping", 0.01, 0.5, 0, 0.1, pct, 1],
+          spread: ["frequency spread", 0, 0.5, 0.01, 0, function (v) { return "±" + pct(v); }],
+          alpha: ["wind on branches", 0, 1, 0.05, 0.5, pct]
+        },
+        make: function (p, locked) { return S.tree({ N: p.N, mu: 0.2, r: p.r, zb: p.zb, spread: p.spread, alpha: p.alpha, f0: 0.33, z0: 0.02, locked: locked }); }
+      },
+      tower: {
+        lo: 0.05, hi: 0.5, floor: 0.05, ceil: 100, push: 0.15, yname: "building sway ÷ steady lean", base: "damper locked",
+        ctl: {
+          r: ["damper ÷ building frequency", 0.5, 1.5, 0, 0.99, function (v) { return v.toFixed(2); }, 1],
+          zb: ["damper damping", 0.005, 0.3, 0, 0.06, function (v) { return (v * 100).toFixed(1) + "%"; }, 1]
+        },
+        make: function (p, locked) { return S.tree({ N: 1, mu: 0.01, r: p.r, zb: p.zb, spread: 0, alpha: 0, f0: 0.15, z0: 0.01, locked: locked }); }
+      },
+      ligo: {
+        lo: 0.05, hi: 30, floor: 1e-9, ceil: 1000, push: 3, yname: "mirror motion ÷ ground motion", base: "one pendulum, same height",
+        ctl: {
+          N: ["stages", 1, 4, 1, 4, String],
+          H: ["total height", 0.4, 4, 0, 1.6, function (v) { return v.toFixed(1) + " m · link " + hz(Math.sqrt(S.G / (v / val.ligo.N)) / S.TAU) + " Hz"; }, 1],
+          z: ["damping", 0.01, 0.3, 0, 0.1, pct, 1]
+        },
+        make: function (p, locked) { return S.chain({ N: locked ? 1 : p.N, H: p.H, z: p.z, every: p.every }); }
+      }
+    };
+    var val = {}, mode = "tree", live, base, range = {}, X;
+    Object.keys(MODES).forEach(function (m) {
+      val[m] = { every: false, push: MODES[m].push };
+      for (var k in MODES[m].ctl) val[m][k] = MODES[m].ctl[k][4];
+    });
+
+    /* ---- sliders ---------------------------------------------------------- */
+
+    var box = fig.querySelector(".sway-params");
+    // a log slider runs 0 to 1000 and its value is spread evenly by ratio
+    function toPos(c, v) { return c[6] ? 1000 * Math.log(v / c[1]) / Math.log(c[2] / c[1]) : v; }
+    function fromPos(c, x) { return c[6] ? c[1] * Math.pow(c[2] / c[1], x / 1000) : +x; }
+    function sliders() {
+      box.textContent = "";
+      var M = MODES[mode], defs = Object.assign({}, M.ctl, { push: ["push frequency", M.lo, M.hi, 0, 0, function (v) { return (v < 1 ? v.toFixed(3) : hz(v)) + " Hz"; }, 1] });
+      range = {};
+      Object.keys(defs).forEach(function (k) {
+        var c = defs[k], lab = document.createElement("label"), name = document.createElement("span"), out = document.createElement("output"), r = document.createElement("input");
+        name.textContent = c[0];
+        r.type = "range";
+        r.min = c[6] ? 0 : c[1]; r.max = c[6] ? 1000 : c[2]; r.step = c[6] ? 4 : c[3];
+        r.value = toPos(c, val[mode][k]);
+        r.addEventListener("input", function () {
+          val[mode][k] = fromPos(c, r.value);
+          tick(k === "push" ? 900 : 1200);
+          if (k === "push") drive(); else later();
+        });
+        range[k] = { c: c, r: r, out: out };
+        lab.appendChild(name); lab.appendChild(out); lab.appendChild(r);
+        box.appendChild(lab);
+      });
+      damp.hidden = mode !== "ligo";
+    }
+    function labels() {
+      for (var k in range) {
+        var t = range[k].c[5](val[mode][k]);
+        range[k].out.textContent = t;
+        range[k].r.setAttribute("aria-valuetext", t);
+        if (k === "push") range[k].r.value = toPos(range[k].c, val[mode].push);
+      }
+    }
+
+    /* ---- the plot ---------------------------------------------------------- */
+
+    var W, H, L = 46, R = 10, T = 14, B = 40, cursor;
+    function px(f) { var M = MODES[mode]; return L + Math.log(f / M.lo) / Math.log(M.hi / M.lo) * (W - L - R); }
+    function py(v) { var M = MODES[mode]; return T + Math.log(M.ceil / v) / Math.log(M.ceil / M.floor) * (H - T - B); }
+    function curve(top) {                   // the samples the peak search already took, plus the peak itself
+      var p = top.fs.map(function (f, i) { return [f, top.vs[i]]; });
+      p.push([top.f, top.v]);
+      p.sort(function (a, b) { return a[0] - b[0]; });
+      return "M" + p.map(function (q) { return px(q[0]).toFixed(1) + " " + py(q[1]).toFixed(1); }).join("L");
+    }    function plot() {
+      var M = MODES[mode];
+      W = Math.round(svg.getBoundingClientRect().width) || 420;
+      H = Math.round(svg.getBoundingClientRect().height) || 320;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      svg.textContent = "";
+      var step = M.ceil / M.floor > 1e6 ? 3 : 1;
+      for (var e = Math.ceil(Math.log10(M.floor)); e <= Math.log10(M.ceil) + 1e-9; e += step) {
+        var y = py(Math.pow(10, e));
+        el("line", { x1: L, x2: W - R, y1: y, y2: y, "class": "sway-grid" + (e === 0 ? " is-one" : "") }, svg);
+        var t = el("text", { x: L - 6, y: y + 3, "class": "sway-label sway-y" }, svg);
+        if (e >= -2 && e <= 3) t.textContent = e < 0 ? Math.pow(10, e).toFixed(-e) : Math.pow(10, e);
+        else { t.textContent = "10"; el("tspan", { dy: -4, "font-size": 8 }, t).textContent = "−" + -e; }
+      }
+      [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20].forEach(function (f) {
+        if (f < M.lo || f > M.hi || (mode === "ligo" && (f === 0.05 || f === 0.2 || f === 2 || f === 20))) return;
+        el("line", { x1: px(f), x2: px(f), y1: H - B, y2: H - B + 4, "class": "sway-tick" }, svg);
+        el("text", { x: px(f), y: H - B + 16, "class": "sway-label sway-x" }, svg).textContent = f;
+      });
+      el("text", { x: (L + W - R) / 2, y: H - 8, "class": "sway-label sway-x" }, svg).textContent = "push frequency, Hz";
+      el("text", { x: L, y: 9, "class": "sway-label" }, svg).textContent = M.yname;
+      live.top = S.peak(live, M.lo, M.hi); base.top = S.peak(base, M.lo, M.hi);
+      el("rect", { x: L, y: T, width: W - L - R, height: H - T - B }, el("clipPath", { id: "sway-clip" }, el("defs", {}, svg)));
+      el("path", { d: curve(base.top), "class": "sway-base", "clip-path": "url(#sway-clip)" }, svg);
+      el("path", { d: curve(live.top), "class": "sway-live", "clip-path": "url(#sway-clip)" }, svg);
+      cursor = el("g", { "class": "sway-cursor" }, svg);
+      cursor.v = el("line", { y1: T, y2: H - B }, cursor);
+      cursor.b = el("circle", { r: 4, "class": "is-base" }, cursor);
+      cursor.l = el("circle", { r: 4.5, "class": "is-live" }, cursor);
+    }
+
+    var queued = false;
+    function later() {                      // at most one rebuild a frame
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; rebuild(); });
+    }
+    function rebuild() {
+      var M = MODES[mode];
+      live = M.make(val[mode], false); base = M.make(val[mode], true);
+      plot();
+      drive();
+    }
+    function change(a, b) {
+      var d = Math.round((a / b - 1) * 100);
+      return d > 0 ? "+" + d + "%" : d < 0 ? "−" + -d + "%" : "no change";
+    }
+    function drive() {
+      var f = val[mode].push, a = S.gain(live, f), b = S.gain(base, f);
+      X = { live: S.respond(live, f), base: S.respond(base, f) };
+      cursor.v.setAttribute("x1", px(f)); cursor.v.setAttribute("x2", px(f));
+      [["l", a], ["b", b]].forEach(function (q) { cursor[q[0]].setAttribute("cx", px(f)); var y = py(q[1]); cursor[q[0]].setAttribute("cy", y); cursor[q[0]].style.display = y < T - 1 || y > H - B + 1 ? "none" : ""; });
+      labels();
+      if (mode === "ligo") {
+        readout.innerHTML = "<span>ground motion at 10 Hz cut by <b>" + num(1 / S.gain(live, 10)) + "</b> (one pendulum " + num(1 / S.gain(base, 10)) + ")</span>" +
+          "<span>worst resonance <b>×" + num(live.top.v) + "</b> (one pendulum ×" + num(base.top.v) + ")</span>";
+      } else {
+        var t = mode === "tree", share = S.absorbed(live, f);
+        readout.innerHTML = "<span>worst sway <b>" + change(live.top.v, base.top.v) + "</b> against " + MODES[mode].base + "</span>" +
+          "<span>at " + hz(f) + " Hz, <b>" + change(a, b) + "</b>, with <b>" + pct(share) + "</b> of the power lost in the " + (t ? "branches" : "damper") + "</span>";
+      }
+      if (reduced) draw(0);
+    }
+
+    function pick(ev) {
+      var b = svg.getBoundingClientRect(), M = MODES[mode], k = (ev.clientX - b.left - L) / (W - L - R);
+      val[mode].push = M.lo * Math.pow(M.hi / M.lo, Math.max(0, Math.min(1, k)));
+      tick(900);
+      drive();
+    }
+    var dragging = false;
+    svg.addEventListener("pointerdown", function (ev) { dragging = true; svg.setPointerCapture(ev.pointerId); pick(ev); });
+    svg.addEventListener("pointermove", function (ev) { if (dragging) pick(ev); });
+    ["pointerup", "pointercancel"].forEach(function (t) { svg.addEventListener(t, function () { dragging = false; }); });
+
+    /* ---- the drawing -------------------------------------------------------- */
+
+    var cw, ch, ink = {}, phase = 0, cur = null;
+    function inks() {
+      var c = getComputedStyle(fig);
+      ["--ink", "--grey", "--line", "--ink-30", "--blue", "--red", "--paper", "--saffron"].forEach(function (k) { ink[k.slice(2)] = c.getPropertyValue(k).trim(); });
+    }
+    function size() {
+      var r = canvas.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+      cw = r.width; ch = r.height;
+      canvas.width = Math.round(cw * d); canvas.height = Math.round(ch * d);
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      inks();
+    }
+    function line(pts, w, col, dash) {
+      ctx.beginPath(); ctx.setLineDash(dash || []);
+      pts.forEach(function (p, i) { ctx[i ? "lineTo" : "moveTo"](p[0], p[1]); });
+      ctx.lineWidth = w; ctx.strokeStyle = col; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke(); ctx.setLineDash([]);
+    }
+    function dot(x, y, r, col) { ctx.beginPath(); ctx.arc(x, y, r, 0, S.TAU); ctx.fillStyle = col; ctx.fill(); }
+    function arrow(x, y, v, col) {           // a push, its length and side following the cycle
+      if (Math.abs(v) < 1) return;
+      var s = v < 0 ? -1 : 1;
+      line([[x, y], [x + v, y]], 1.5, col);
+      line([[x + v - 4 * s, y - 3.5], [x + v, y], [x + v - 4 * s, y + 3.5]], 1.5, col);
+    }
+    // one scale for both: the usual one, or smaller when the widest swing would leave the frame
+    function scaleFor(usual, room) {
+      var m = 0;
+      [X.live, X.base].forEach(function (x) { for (var i = 0; i < x.length; i += 2) m = Math.max(m, Math.hypot(x[i], x[i + 1])); });
+      return Math.min(usual, room / m);
+    }
+    function at(x, i, ph) { return x[2 * i] * Math.cos(ph) - x[2 * i + 1] * Math.sin(ph); }
+
+    function drawTree(ph, k) {
+      var cx = cw / 2, y0 = ch - 26, h = ch * 0.7, p = val.tree, n = live.m.length - 1;
+      function bend(d) { var o = []; for (var i = 0; i <= 24; i++) { var t = i / 24; o.push([cx + d * t * t, y0 - h * t]); } return o; }
+      function boughs(dTop, disp, col, w) {
+        for (var i = 0; i < n; i++) {
+          var t = 0.5 + 0.5 * (n > 1 ? i / (n - 1) : 0.6), side = i % 2 ? -1 : 1, bx = cx + dTop * t * t, by = y0 - h * t;
+          var len = h * (0.36 - 0.12 * t), dx = disp(i), ex = bx + side * len * 0.8 + (dx - dTop * t * t), ey = by - len * 0.6;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + side * len * 0.5, by - len * 0.1, ex, ey);
+          ctx.lineWidth = w; ctx.strokeStyle = col; ctx.setLineDash([]); ctx.stroke();
+          if (w > 1) dot(ex, ey, 5.5, ink.blue);
+        }
+      }
+      var bd = at(X.base, 0, ph) * k, d = at(X.live, 0, ph) * k;
+      line(bend(bd), 1.5, ink["ink-30"], [4, 4]);
+      boughs(bd, function () { return bd; }, ink["ink-30"], 1);
+      line([[14, y0], [cw - 14, y0]], 1, ink.line);
+      line(bend(d), 4, ink.ink);
+      boughs(d, function (i) { return at(X.live, i + 1, ph) * k; }, ink.blue, 2);
+      dot(cx + d, y0 - h, 5, ink.red);
+      var w = Math.cos(ph) * 34;
+      arrow(48, y0 - h * 0.55, w * (1 - p.alpha), ink.ink);
+      arrow(48, y0 - h * 0.95, w * p.alpha, ink.blue);
+    }
+    function drawTower(ph, k) {
+      var cx = cw / 2, y0 = ch - 26, h = ch * 0.78, hw = Math.min(34, cw * 0.1);
+      function shell(d) {
+        var a = [], b = [];
+        for (var i = 0; i <= 20; i++) { var t = i / 20, x = cx + d * Math.pow(t, 1.4), w = hw * (1 - 0.35 * t); a.push([x - w, y0 - h * t]); b.unshift([x + w, y0 - h * t]); }
+        return a.concat(b);
+      }
+      var bd = at(X.base, 0, ph) * k, d = at(X.live, 0, ph) * k, m = at(X.live, 1, ph) * k;
+      line(shell(bd), 1.5, ink["ink-30"], [4, 4]);
+      line([[14, y0], [cw - 14, y0]], 1, ink.line);
+      for (var i = 1; i < 12; i++) { var t = i / 12, x = cx + d * Math.pow(t, 1.4), w = hw * (1 - 0.35 * t); line([[x - w, y0 - h * t], [x + w, y0 - h * t]], 1, ink.line); }
+      line(shell(d), 2.5, ink.ink);
+      var top = y0 - h, len = h * 0.26;
+      line([[cx + d, top], [cx + m, top + len]], 1.5, ink.blue);
+      dot(cx + m, top + len, 10, ink.blue);
+      dot(cx + d, top, 5, ink.red);
+      arrow(48, y0 - h * 0.7, Math.cos(ph) * 34, ink.ink);
+    }
+    function drawChain(ph, k) {
+      var cx = cw * 0.56, bx = cw * 0.2, y0 = 34, h = ch - 92, n = live.m.length, g = Math.cos(ph) * k;
+      line([[14, y0], [cw - 14, y0]], 1, ink.line);
+      var b = at(X.base, 0, ph) * k;
+      line([[bx + g, y0], [bx + b, y0 + h]], 1.2, ink["ink-30"], [4, 4]);
+      dot(bx + b, y0 + h, 11, ink["ink-30"]);
+      [bx, cx].forEach(function (x) { line([[x + g - 16, y0], [x + g + 16, y0]], 4, ink.ink); });
+      var pts = [[cx + g, y0]];
+      for (var i = 0; i < n; i++) pts.push([cx + at(X.live, i, ph) * k, y0 + h * (i + 1) / n]);
+      line(pts, 1.5, ink.blue);
+      pts.slice(1).forEach(function (p, i) { dot(p[0], p[1], 5 + live.m[i] / 11, i === n - 1 ? ink.red : ink.blue); });
+      ctx.font = "10px " + getComputedStyle(fig).getPropertyValue("--mono"); ctx.fillStyle = ink.grey; ctx.textAlign = "center";
+      ctx.fillText("ground", cw - 40, y0 - 9);
+      ctx.fillText("one", bx, ch - 12); ctx.fillText(n === 1 ? "one stage" : n + " stages", cx, ch - 12);
+    }
+    function draw(ph) {
+      if (!X || !cw) return;
+      ctx.clearRect(0, 0, cw, ch);
+      if (mode === "tree") drawTree(ph, scaleFor(2.6, cw * 0.34));
+      else if (mode === "tower") drawTower(ph, scaleFor(1.5, cw * 0.36));
+      else drawChain(ph, scaleFor(16, cw * 0.2));
+    }
+
+    var raf = 0, last = 0, seen = false;
+    function frame(now) {
+      raf = 0;
+      if (!seen || document.hidden) return;
+      // faster pushes play faster, but only as fast as the eye can follow
+      var f0 = mode === "tree" ? 0.33 : mode === "tower" ? 0.15 : 0.5;
+      var rate = 0.4 * Math.max(0.35, Math.min(2.6, Math.pow(val[mode].push / f0, 0.5)));
+      phase = (phase + Math.min(60, now - (last || now)) / 1000 * rate * S.TAU) % S.TAU;
+      last = now;
+      draw(phase);
+      raf = requestAnimationFrame(frame);
+    }
+    function wake() { if (!raf && !reduced && seen && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
+
+    function use(m) {
+      mode = m;
+      tabs.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === m)); });
+      placeTabs();
+      fig.querySelectorAll("[data-for]").forEach(function (e) { e.hidden = e.dataset.for !== m; });
+      sliders();
+      rebuild();
+      placeDamp();
+    }
+    tabs.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button");
+      if (b && b.dataset.mode !== mode) { tick(700); use(b.dataset.mode); }
+    });
+    damp.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button");
+      if (!b) return;
+      val.ligo.every = b.dataset.every === "1";
+      damp.querySelectorAll("button").forEach(function (q) { q.setAttribute("aria-pressed", String(q === b)); });
+      placeDamp();
+      tick(700);
+      rebuild();
+    });
+
+    fig.classList.add("is-ready");
+    placeTabs = mountSwitchIndicator(tabs);
+    placeDamp = mountSwitchIndicator(damp);
+    size();
+    use("tree");
+    new ResizeObserver(function () { size(); plot(); drive(); draw(phase); }).observe(canvas.parentNode);
+    new MutationObserver(function () { inks(); draw(phase); }).observe(doc, { attributes: true, attributeFilter: ["data-theme"] });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { inks(); draw(phase); });
+    document.addEventListener("visibilitychange", wake);
+    new IntersectionObserver(function (es) { seen = es[0].isIntersecting; wake(); }).observe(fig);
+  });
 })();
 
 (function () {

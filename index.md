@@ -4,6 +4,7 @@
 
 ## Articles
 
+- [A tree, a skyscraper and a mirror](https://shauryasharma.tech/things-that-sway.html) — A tree in the wind, a tower with a pendulum in it and LIGO's hanging mirrors run on one principle. What changes is how fast the push arrives.
 - [PBT can't make a model grok faster, but it can find the way out](https://shauryasharma.tech/pbt-grokking.html) — Population Based Training over learning rate and weight decay, on the same grokking task as before. It never beat a good fixed setting, but from a range where nothing groks it found a way out, and the path it found works on its own.
 - [One transformer, two ways to write](https://shauryasharma.tech/gpt-vs-dllm.html) — I trained the same small transformer as a GPT and as a masked diffusion model on Tiny Shakespeare. The diffusion model's usual sampling trick makes it look fluent by making it repeat itself.
 - [How many stars does it take to find a cluster?](https://shauryasharma.tech/how-many-stars.html) — A pre-registered search for co-moving stars in Gaia DR3, and an honest measure of what it can and cannot see.
