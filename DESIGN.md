@@ -156,7 +156,8 @@ overlap in periwinkle (now). It is the same three states the figures use.
 
 ## Pages
 
-Every page: masthead (mark, Index, Projects, About, mute, theme), content,
+Every page: masthead (mark, Index, Projects, Fragments, About, mute, theme; on
+phones the links take a second line), content,
 footer. `--pad` gives the side gutters.
 
 - **Index.** The log hero shows one entry large, above a strip with one cell
@@ -172,6 +173,10 @@ footer. `--pad` gives the side gutters.
   source link and Share), then the prose. A post with an entry in `PULLS`
   gets the pull band in front of its second section. The article ends with
   a `∎` mark and an "Elsewhere on the site" mosaic.
+- **Fragments.** Pictures in pairs that rhyme across worlds (`FRAGMENTS` in
+  `build.py`, files in `images/fragments/`). Always a dark room (`.room`), no theme
+  switch. Pictures are shown whole, never cropped or tinted, a pair at one height;
+  a click shows one as large as the screen allows, never past its own size.
 - **Projects.** One ruled row per project, generated from `PROJECTS`. The
   name links to the code; a write-up, where there is one, is marked in the
   "done" ink. Nothing is numbered, because the projects have no order.

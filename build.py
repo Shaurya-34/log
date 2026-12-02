@@ -281,7 +281,7 @@ def href(post):
 
 
 def page_head(title, desc, path, og_type="website", base="", jsonld=None, noindex=False,
-              og_image=None, md_href=None, published=None):
+              og_image=None, md_href=None, published=None, og_alt=None):
     """base is "" for pages at the root and "/" for the 404, which GitHub
     Pages serves at whatever depth the missing URL had."""
     robots = "noindex,follow" if noindex else "index,follow"
@@ -295,7 +295,7 @@ def page_head(title, desc, path, og_type="website", base="", jsonld=None, noinde
     og_image_tag = (f'<meta property="og:image" content="{html.escape(og_image)}">\n'
                     f'<meta property="og:image:width" content="{OG_W * OG_ZOOM}">\n'
                     f'<meta property="og:image:height" content="{OG_H * OG_ZOOM}">\n'
-                    f'<meta property="og:image:alt" content="{html.escape("Cover drawing for " + title.removesuffix(" · " + SITE_TITLE))}">\n'
+                    f'<meta property="og:image:alt" content="{html.escape(og_alt or "Cover drawing for " + title.removesuffix(" · " + SITE_TITLE))}">\n'
                     '<meta name="twitter:card" content="summary_large_image">\n'
                     if og_image else '<meta name="twitter:card" content="summary">\n')
     md_link = f'<link rel="alternate" type="text/markdown" href="{base}{md_href}">\n' if md_href else ""
@@ -338,7 +338,8 @@ def masthead(base="", current=""):
     here = ' aria-current="page"'
     links = "".join(
         f'    <a href="{base}{page}.html"{here if page == current else ""}>{label}</a>\n'
-        for page, label in (("index", "Index"), ("projects", "Projects"), ("about", "About")))
+        for page, label in (("index", "Index"), ("projects", "Projects"), ("fragments", "Fragments"),
+                            ("about", "About")))
     return ('<header class="masthead">\n'
             f'  <div class="name"><a class="mark" href="{base}index.html" aria-label="{SITE_TITLE}">{MARK_SVG}{WORD}</a>'
             # the dictionary's own mark for a noun: a nudge to look the word up
@@ -768,6 +769,72 @@ PROJECTS_INTRO = (
 )
 
 
+# Fragments: pictures in pairs that rhyme across worlds. Each pair is what the
+# two share, then each picture as (file in images/fragments/, width, height, kind, alt).
+FRAGMENTS_INTRO = ("Fragments is where I keep the things I make, capture or simply find beautiful, Blender "
+                   "renders next to game photography next to real photographs and graphic design, none of it "
+                   "polished into a portfolio or forced into one look, so that what begins as an archive slowly "
+                   "becomes a journal, and the journal a record of what catches my eye and what that makes me "
+                   "want to create.")
+FRAGMENTS_DESC = ("Where I keep the things I make, capture or simply find beautiful, "
+                  "shown in pairs that rhyme across worlds.")
+FRAGMENTS = [
+    ("a way through",
+     ("corridor", 1200, 1600, "Photograph",
+      "A dark corridor with daylight at the far end"),
+     ("towers", 1920, 1080, "Death Stranding 2",
+      "A small figure walking toward two broken towers in a dusty landscape")),
+    ("above it all",
+     ("clouds", 1200, 1600, "Photograph",
+      "Clouds and a deep blue sky seen from an aircraft window"),
+     ("pale-water", 1920, 1080, "Death Stranding 2",
+      "A figure carrying a child on a ridge, pointing out over pale water")),
+    ("seen through leaves",
+     ("cloud-in-leaves", 1200, 1600, "Photograph",
+      "A tall white cloud framed by dark leaves"),
+     ("forest", 1920, 1080, "Red Dead Redemption 2",
+      "Tall trunks in a hazy forest, with a rider faint among them")),
+    ("made of light",
+     ("particle-bird", 848, 478, "Blender",
+      "Blue-green particles gathered into the shape of a bird"),
+     ("nebula", 1920, 1080, "Death Stranding 2",
+      "An orange and teal nebula arching over a dark ridge")),
+    ("two questions",
+     ("why-me", 1920, 1080, "Graphic design",
+      "A blue-lit figure with a hand to the mouth, beside the words WHY ME ?"),
+     ("connected", 1920, 1080, "Graphic design",
+      "A starry sky over rock, with the line SHOULD WE HAVE CONNECTED?")),
+]
+
+
+def build_fragments():
+    """Whole pictures, never cropped, a pair standing at one height. The room is
+    dark whatever the theme; a click shows one as large as the screen allows
+    (design.js)."""
+    def figure(name, w, h, kind, alt):
+        src = f"images/fragments/{name}.webp"
+        return (f'<figure style="--r:{w / h:.4f}"><a href="{src}"><img src="{src}" width="{w}" height="{h}" '
+                f'alt="{esc(alt)}" loading="lazy" decoding="async"></a>'
+                f'<figcaption class="label">{esc(kind)}</figcaption></figure>')
+    body = ('<header class="fr-head">\n  <h1>Fragments</h1>\n'
+            f'  <p>{esc(FRAGMENTS_INTRO)}</p>\n'
+            '  <p class="label">Pairs that rhyme across worlds. Click a picture to see it larger.</p>\n'
+            '</header>\n\n')
+    for shared, *two in FRAGMENTS:
+        total = sum(p[1] / p[2] for p in two)
+        body += (f'<section class="fr" aria-label="{esc(shared)}">\n  <h2>{esc(shared)}</h2>\n'
+                 f'  <div class="fr-row" style="--sum:{total:.4f}">{"".join(figure(*p) for p in two)}</div>\n'
+                 '</section>\n\n')
+    body += ('<dialog class="fr-view" aria-label="Picture" data-lenis-prevent>\n  <img alt="">\n'
+             '  <button type="button" class="label" autofocus>Close</button>\n</dialog>\n\n')
+    head = page_head(f"Fragments · {SITE_TITLE}", FRAGMENTS_DESC, "fragments.html", md_href="fragments.md",
+                     og_image=absolute_url("images/fragments/share.jpg"),
+                     og_alt="A dark corridor photograph beside two broken towers in a dusty game landscape")
+    return (head.replace('<html lang="en">', '<html lang="en" class="room">', 1) +
+            masthead(current="fragments") + "<main>\n" + body + "</main>\n" + foot() + scripts() +
+            "\n</body>\n</html>\n")
+
+
 def build_projects():
     """PROJECTS in its given order (by weight, not date) and unnumbered,
     as the comment on that list asks."""
@@ -943,6 +1010,7 @@ def build_llms(posts):
     lines += [
         "", "## Site pages", "",
         f"- [Projects]({absolute_url('projects.html')})",
+        f"- [Fragments]({absolute_url('fragments.html')})",
         f"- [About]({absolute_url('about.html')})",
         f"- [Contact]({absolute_url('contact.html')})",
         f"- [Privacy]({absolute_url('privacy.html')})",
@@ -972,6 +1040,7 @@ def build_feed(posts):
 def build_sitemap(posts):
     urls = ([{"loc": absolute_url("")},
              {"loc": absolute_url("projects.html")},
+             {"loc": absolute_url("fragments.html")},
              {"loc": absolute_url("about.html")},
              {"loc": absolute_url("contact.html")},
              {"loc": absolute_url("privacy.html")}] +
@@ -1079,6 +1148,13 @@ def write_markdown_files(posts):
         "experiments, with links to the code and the write-ups.",
         "\n".join(project_md).strip())
 
+    static_pages["fragments"] = (
+        "Fragments", "2026-12", FRAGMENTS_DESC,
+        "\n\n".join([FRAGMENTS_INTRO] + [
+            f"## {shared}\n\n" + "\n".join(f"- {kind}: [{alt}]({absolute_url(f'images/fragments/{name}.webp')})"
+                                         for name, _, _, kind, alt in two)
+            for shared, *two in FRAGMENTS]))
+
     for slug, (title, date_str, desc, body) in static_pages.items():
         text = markdown_sibling(slug, title, date_str, desc, f'{slug}.html', body)
         (ROOT / f'{slug}.md').write_text(text, encoding="utf-8")
@@ -1115,6 +1191,7 @@ def main():
         write_page(f'{post["slug"]}.html', build_post(post, posts, i))
     write_page("index.html", build_index(posts))
     write_page("projects.html", build_projects())
+    write_page("fragments.html", build_fragments())
     write_page("about.html", build_about(posts))
     write_page("contact.html", build_contact())
     write_page("privacy.html", build_privacy())
@@ -1125,8 +1202,8 @@ def main():
     (ROOT / "llms.txt").write_text(build_llms(posts), encoding="utf-8")
     write_markdown_files(posts)
     update_readme(posts)
-    print(f"built {len(posts)} posts + index/about/projects/contact/privacy + feed/sitemap/robots/404 "
-          f"+ llms.txt + {len(posts) + 5} markdown siblings")
+    print(f"built {len(posts)} posts + index/about/projects/fragments/contact/privacy + feed/sitemap/robots/404 "
+          f"+ llms.txt + {len(posts) + 6} markdown siblings")
 
 
 if __name__ == "__main__":

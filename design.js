@@ -34,6 +34,27 @@
     realise(word.children, 5.4);
   })();
 
+  /* ---- Fragments: a click shows one picture as large as the screen
+     allows, whole and never past its own size ----------------------- */
+  (function () {
+    var dlg = document.querySelector(".fr-view");
+    if (!dlg || !dlg.showModal) return;       // without it the link opens the file
+    var big = dlg.querySelector("img");
+    document.querySelectorAll(".fr-row a").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        big.src = a.getAttribute("href");
+        big.alt = a.querySelector("img").alt;
+        dlg.showModal();
+        if (window.lenisInstance) lenisInstance.stop();
+        if (window.tapeSound) tapeSound(760, 1.4, 0.04, 0.05, 120);
+      });
+    });
+    dlg.addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("close", function () { if (window.lenisInstance) lenisInstance.start(); });
+  })();
+
   /* ---- posts: the site's name fills as the post is read -----------
      Realised letters are ink, the one under way is the "now" ink, the rest
      are outlines. It sits in the bottom left margin, so it steps aside for
